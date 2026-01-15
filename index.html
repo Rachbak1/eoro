@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Work Mining PRO+</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{
+  --bg:#020617;
+  --card:#0b1220;
+  --primary:#22c55e;
+  --secondary:#38bdf8;
+  --danger:#ef4444;
+  --text:#e5e7eb;
+  --muted:#94a3b8;
+}
+
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  font-family:system-ui,sans-serif;
+  background:radial-gradient(circle at top,#020617,#000);
+  color:var(--text);
+}
+
+.app{
+  min-height:100vh;
+  padding:16px;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+
+header{
+  text-align:center;
+}
+header h1{
+  margin:0;
+  color:var(--secondary);
+}
+
+.card{
+  background:rgba(11,18,32,.95);
+  border-radius:20px;
+  padding:16px;
+  box-shadow:0 20px 60px rgba(0,0,0,.7);
+}
+
+.inputs{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+
+input,select{
+  width:100%;
+  padding:14px;
+  border-radius:14px;
+  border:none;
+  background:#020617;
+  color:white;
+  font-size:16px;
+}
+
+.money{
+  text-align:center;
+  font-size:42px;
+  font-weight:bold;
+  color:var(--primary);
+  margin:10px 0;
+}
+
+.buttons{
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  gap:10px;
+}
+
+button{
+  padding:14px;
+  border:none;
+  border-radius:16px;
+  font-weight:bold;
+  font-size:15px;
+  cursor:pointer;
+}
+
+.start{background:var(--primary);color:#022c22}
+.stop{background:var(--danger);color:white}
+.reset{background:#334155;color:white}
+
+.stats{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+  text-align:center;
+}
+
+.stat{
+  background:#020617;
+  padding:12px;
+  border-radius:14px;
+  font-size:14px;
+}
+
+.stat span{
+  display:block;
+  color:var(--muted);
+  font-size:12px;
+}
+
+canvas{
+  width:100%!important;
+  height:260px!important;
+}
+
+.footer{
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  gap:10px;
+}
+
+.footer div{
+  background:#020617;
+  padding:12px;
+  border-radius:14px;
+  text-align:center;
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<header>
+  <h1>⛏️ Work Mining PRO+</h1>
+</header>
+
+<div class="card inputs">
+  <input type="number" id="rate" placeholder="الأجرة / ساعة">
+  <select id="currency">
+    <option value="€">€ Euro</option>
+    <option value="$">$ Dollar</option>
+    <option value="DH">DH Dirham</option>
+  </select>
+</div>
+
+<div class="money" id="money">0.0000</div>
+
+<div class="buttons">
+  <button class="start" onclick="start()">▶ تشغيل</button>
+  <button class="stop" onclick="stop()">⏸ إيقاف</button>
+  <button class="reset" onclick="reset()">🔁 تصفير</button>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <strong id="time">00:00:00</strong>
+    <span>الوقت</span>
+  </div>
+  <div class="stat">
+    <strong id="status">متوقف</strong>
+    <span>الحالة</span>
+  </div>
+  <div class="stat">
+    <strong>14h</strong>
+    <span>الحد الأقصى</span>
+  </div>
+</div>
+
+<div class="card">
+  <canvas id="chart"></canvas>
+</div>
+
+<div class="footer">
+  <div>
+    <strong id="day">0</strong>
+    <span>اليوم</span>
+  </div>
+  <div>
+    <strong id="week">0</strong>
+    <span>الأسبوع</span>
+  </div>
+  <div>
+    <strong id="month">0</strong>
+    <span>الشهر</span>
+  </div>
+</div>
+
+</div>
+
+<script>
+const MAX=14*3600;
+let timer,running=false;
+
+let data={
+ rate:0,currency:"€",money:0,seconds:0,
+ day:0,week:0,month:0,log:[]
+};
+
+if(localStorage.workMiningUltra)
+ data=JSON.parse(localStorage.workMiningUltra);
+
+const rateI=rate;
+const currI=currency;
+
+rateI.value=data.rate;
+currI.value=data.currency;
+
+function save(){
+ localStorage.workMiningUltra=JSON.stringify(data);
+}
+
+function fmt(s){
+ let h=Math.floor(s/3600);
+ let m=Math.floor((s%3600)/60);
+ let ss=s%60;
+ return `${h.toString().padStart(2,"0")}:${m.toString().padStart(2,"0")}:${ss.toString().padStart(2,"0")}`;
+}
+
+function update(){
+ money.innerText=data.money.toFixed(4)+" "+data.currency;
+ time.innerText=fmt(data.seconds);
+ day.innerText=data.day.toFixed(2);
+ week.innerText=data.week.toFixed(2);
+ month.innerText=data.month.toFixed(2);
+}
+
+function tick(){
+ if(data.seconds>=MAX){stop();alert("✔️ وصلت 14 ساعة");return;}
+ data.seconds++;
+ let inc=data.rate/3600;
+ data.money+=inc;
+ data.day+=inc;
+ data.week+=inc;
+ data.month+=inc;
+ chart.data.datasets[0].data.push(data.money);
+ chart.update();
+ update();save();
+}
+
+function start(){
+ if(running)return;
+ data.rate=parseFloat(rateI.value)||0;
+ data.currency=currI.value;
+ running=true;
+ status.innerText="يعمل";
+ timer=setInterval(tick,1000);
+}
+
+function stop(){
+ running=false;
+ clearInterval(timer);
+ status.innerText="متوقف";
+ save();
+}
+
+function reset(){
+ stop();
+ if(confirm("تصفير جميع البيانات؟")){
+  data.money=data.seconds=data.day=data.week=data.month=0;
+  chart.data.datasets[0].data=[];
+  chart.update();
+  update();save();
+ }
+}
+
+const ctx=document.getElementById("chart");
+const chart=new Chart(ctx,{
+ type:"line",
+ data:{
+  labels:[],
+  datasets:[{
+   label:"تراكم الدخل",
+   data:data.log,
+   borderColor:"#22c55e",
+   tension:.3
+  }]
+ },
+ options:{plugins:{legend:{display:false}}}
+});
+
+update();
+</script>
+</body>
+</html>
